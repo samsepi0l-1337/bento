@@ -1179,16 +1179,27 @@ const SEARCH_NOISE =
  * @param {string[]} all @param {string[]} ws
  * @param {(path: string) => string | null} read a file's text (null to skip it)
  */
+// Stop counting once enough lines exist to qualify as authored code.
+function hasLongAverageLine(text) {
+  let newline = -1;
+  for (let lines = 1; lines * 400 < text.length; lines++) {
+    newline = text.indexOf('\n', newline + 1);
+    if (newline < 0) return true;
+  }
+  return false;
+}
+
 function searchFiles(all, ws, read) {
   // every code file in the project, not just the ones Bento analysed (big projects have more than it reads)
   const out = [];
-  for (const item of all
-    .filter((p) => SEARCH_CODE.test(p) && !SEARCH_NOISE.test(p))
-    .slice(0, 12000)) {
+  let eligible = 0;
+  for (const item of all) {
+    if (!SEARCH_CODE.test(item) || SEARCH_NOISE.test(item)) continue;
+    if (++eligible > 12000) break;
     const text = read(item)?.toLowerCase();
     if (text == null) continue;
     // a bundled or minified file (very long lines) is built from other code, not written by the project
-    if (text.length > 20000 && text.length / (text.split('\n').length || 1) > 400) continue;
+    if (text.length > 20000 && hasLongAverageLine(text)) continue;
     const name = item.toLowerCase().split('/').pop();
     let score = 0,
       kinds = 0,

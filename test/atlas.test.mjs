@@ -227,6 +227,33 @@ fs.rmSync(root, { recursive: true, force: true });
   );
   fs.rmSync(dir, { recursive: true, force: true });
 }
+// Check line-length boundary and the eligible-file cap, not just one minified example.
+{
+  const { searchFiles } = require('../electron/atlas-core.cjs');
+  const exactly400 = 'stream' + 'x'.repeat(393) + '\n';
+  const fixtures = {
+    'src/at-limit.js': exactly400.repeat(51).slice(0, -1) + 'x',
+    'src/above-limit.js': exactly400.repeat(51).slice(0, -1) + 'xx',
+    'src/short.js': 'stream' + 'x'.repeat(19994),
+    'src/trailing-newline.js': 'stream' + 'x'.repeat(39895) + '\n'.repeat(99),
+  };
+  const found = searchFiles(Object.keys(fixtures), ['stream'], (p) => fixtures[p]).map(
+    (hit) => hit.p,
+  );
+  check(
+    'long lines use the same strict average threshold, including a trailing blank line',
+    found.join() === 'src/at-limit.js,src/short.js,src/trailing-newline.js',
+    found,
+  );
+
+  const names = Array.from({ length: 12001 }, (_, i) => `src/sample-${i}.js`);
+  let count = 0;
+  searchFiles(['dist/ignored.js', 'README.md', ...names], ['stream'], () => {
+    count++;
+    return '';
+  });
+  check('the search cap counts eligible files only', count === 12000, count);
+}
 // what the reading says about projects it can't follow as well: other languages, command-line tools, big samples
 {
   const { analyzeFiles, pickFiles } = require('../electron/atlas-core.cjs');
