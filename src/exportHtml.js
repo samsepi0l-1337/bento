@@ -5,10 +5,27 @@ const esc = (s) =>
     /[&<>"]/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
   );
+// Each wiki link ends at the first closing bracket. Process disjoint runs
+// instead of retrying the same suffix at every unmatched opening bracket.
+const wikiLinks = (text, alias) => {
+  if (!text.includes(']]')) return text;
+  return text.replace(/[^\]]+(?:\]\]?)?|\]+/g, (part) => {
+    if (!part.endsWith(']]')) return part;
+    const open = part.indexOf('[[');
+    if (open < 0) return part;
+    const close = part.length - 2;
+    const start = open + 2;
+    if (alias) {
+      const sep = part.indexOf('|', start);
+      if (sep < 0 || sep + 1 >= close) return part;
+      return part.slice(0, open) + '<mark>' + part.slice(sep + 1, close) + '</mark>';
+    }
+    if (start >= close) return part;
+    return part.slice(0, open) + part.slice(start, close);
+  });
+};
 const inline = (md) =>
-  esc(md)
-    .replace(/\[\[[^|\]]*\|([^\]]+)\]\]/g, '<mark>$1</mark>')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+  wikiLinks(wikiLinks(esc(md), true), false)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
